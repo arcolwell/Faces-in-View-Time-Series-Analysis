@@ -1,0 +1,400 @@
+library(shiny)
+library(readr)
+library(ggplot2)
+library(forecast)
+library(rsconnect)
+
+# File paths for each infant to use for the face counts time series plots
+US_files_faces <- c(
+  "007OW" = "/Users/lexicolwell/Documents/time series final project/US/007OW_identities_distance.csv",
+  "008MS" = "/Users/lexicolwell/Documents/time series final project/US/008MS_identities_distance.csv",
+  "012TT" = "/Users/lexicolwell/Documents/time series final project/US/012TT_identities_distance.csv",
+  "016TF" = "/Users/lexicolwell/Documents/time series final project/US/016TF_identities_distance.csv",
+  "025TT" = "/Users/lexicolwell/Documents/time series final project/US/025TT_identities_distance.csv",
+  "031HW" = "/Users/lexicolwell/Documents/time series final project/US/031HW_identities_distance.csv",
+  "034EC" = "/Users/lexicolwell/Documents/time series final project/US/034EC_identities_distance.csv",
+  "038RB" = "/Users/lexicolwell/Documents/time series final project/US/038RB_identities_distance.csv",
+  "047MS" = "/Users/lexicolwell/Documents/time series final project/US/047MS_identities_distance.csv",
+  "053KD" = "/Users/lexicolwell/Documents/time series final project/US/053KD_identities_distance.csv",
+  "056CM" = "/Users/lexicolwell/Documents/time series final project/US/056CM_identities_distance.csv",
+  "061JP" = "/Users/lexicolwell/Documents/time series final project/US/061JP_identities_distance.csv",
+  "062HW" = "/Users/lexicolwell/Documents/time series final project/US/062HW_identities_distance.csv",
+  "079MM" = "/Users/lexicolwell/Documents/time series final project/US/079MM_identities_distance.csv",
+  "081JB" = "/Users/lexicolwell/Documents/time series final project/US/081JB_identities_distance.csv",
+  "081ZM" = "/Users/lexicolwell/Documents/time series final project/US/081ZM_identities_distance.csv",
+  "084AD" = "/Users/lexicolwell/Documents/time series final project/US/084AD_identities_distance.csv",
+  "107AS" = "/Users/lexicolwell/Documents/time series final project/US/107AS_identities_distance.csv",
+  "108XL" = "/Users/lexicolwell/Documents/time series final project/US/108XL_identities_distance.csv",
+  "113EM" = "/Users/lexicolwell/Documents/time series final project/US/113EM_identities_distance.csv")
+
+IN_files_faces <- c(
+  "003KII" = "/Users/lexicolwell/Documents/time series final project/IN/003KII_identities_distance.csv",
+  "006MOI" = "/Users/lexicolwell/Documents/time series final project/IN/006MOI_identities_distance.csv",
+  "008KEI" = "/Users/lexicolwell/Documents/time series final project/IN/008KEI_identities_distance.csv",
+  "011MOI" = "/Users/lexicolwell/Documents/time series final project/IN/011MOI_identities_distance.csv",
+  "015AKI" = "/Users/lexicolwell/Documents/time series final project/IN/015AKI_identities_distance.csv",
+  "015KRI" = "/Users/lexicolwell/Documents/time series final project/IN/015KRI_identities_distance.csv",
+  "015LAI" = "/Users/lexicolwell/Documents/time series final project/IN/015LAI_identities_distance.csv",
+  "015THI" = "/Users/lexicolwell/Documents/time series final project/IN/015THI_identities_distance.csv",
+  "017MAI" = "/Users/lexicolwell/Documents/time series final project/IN/017MAI_identities_distance.csv",
+  "018KAI" = "/Users/lexicolwell/Documents/time series final project/IN/018KAI_identities_distance.csv",
+  "024DAI" = "/Users/lexicolwell/Documents/time series final project/IN/024DAI_identities_distance.csv",
+  "024KAI" = "/Users/lexicolwell/Documents/time series final project/IN/024KAI_identities_distance.csv",
+  "025TAI" = "/Users/lexicolwell/Documents/time series final project/IN/025TAI_identities_distance.csv",
+  "026JAI" = "/Users/lexicolwell/Documents/time series final project/IN/026JAI_identities_distance.csv",
+  "028KUI" = "/Users/lexicolwell/Documents/time series final project/IN/028KUI_identities_distance.csv",
+  "040KRI" = "/Users/lexicolwell/Documents/time series final project/IN/040KRI_identities_distance.csv",
+  "051SAI" = "/Users/lexicolwell/Documents/time series final project/IN/051SAI_identities_distance.csv",
+  "053GII" = "/Users/lexicolwell/Documents/time series final project/IN/053GII_identities_distance.csv",
+  "057AJI" = "/Users/lexicolwell/Documents/time series final project/IN/057AJI_identities_distance.csv",
+  "058LAI" = "/Users/lexicolwell/Documents/time series final project/IN/058ALI_identities_distance.csv")
+
+
+
+# Data frames of the identity counts for each subject so they can be displayed as tables in the app
+identity_subs_us <- list(
+  "007OW" = data.frame(
+    Identity = c("A", "B", "C", "D"),
+    Count = c(504, 57, 42, 158)
+  ),
+  "008MS" = data.frame(
+    Identity = c("A", "B", "C", "D", "E"),
+    Count = c(596, 9, 53, 2, 32)
+  ),
+  "012TT" = data.frame(
+    Identity = c("A", "B", "C", "D", "E"),
+    Count = c(345, 228, 10, 63, 6)
+  ),
+  "016TF" = data.frame(
+    Identity = c("A", "B", "C", "D", "E", "F", "G", "H", "I"),
+    Count = c(297, 45, 316, 10, 6, 2, 5, 2, 4)
+  ),
+  "025TT" = data.frame(
+    Identity = c("A", "B", "C", "D", "E"),
+    Count = c(299, 89, 25, 82, 8)
+  ),
+  "031HW" = data.frame(
+    Identity = c("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N"),
+    Count = c(11, 103, 35, 23, 7, 31, 0, 0, 3, 28, 59, 2, 1, 12)
+  ),
+  "034EC" = data.frame(
+    Identity = c("A", "B", "C", "D", "E", "F", "G", "H", "I"),
+    Count = c(259, 19, 66, 83, 8, 14, 12, 19, 18)
+  ),
+  "038RB" = data.frame(
+    Identity = c("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N"),
+    Count = c(78, 375, 9, 0, 10, 2, 16, 16, 33, 35, 43, 34, 30, 25)
+  ),
+  "047MS" = data.frame(
+    Identity = c("A", "B"),
+    Count = c(233, 114)
+  ),
+  "053KD" = data.frame(
+    Identity = c("A", "B", "C"),
+    Count = c(424, 9, 14)
+  ),
+  "056CM" = data.frame(
+    Identity = c("A", "B", "C", "D", "E"),
+    Count = c(9, 196, 4, 17, 4)
+  ),
+  "061JP" = data.frame(
+    Identity = c("A", "B", "C", "D", "E", "F"),
+    Count = c(49, 22, 4, 27, 84, 1)
+  ),
+  "062HW" = data.frame(
+    Identity = c("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"),
+    Count = c(376, 113, 92, 62, 28, 25, 30, 25, 68, 7, 26)
+  ),
+  "079MM" = data.frame(
+    Identity = c("A", "B", "C", "D"),
+    Count = c(102, 43, 150, 42)
+  ),
+  "081JB" = data.frame(
+    Identity = c("A", "B"),
+    Count = c(129, 19)
+  ),
+  
+  "081ZM" = data.frame(
+    Identity = c("A", "B", "C", "D"),
+    Count = c(211, 202, 95, 95)
+  ),
+  
+  "084AD" = data.frame(
+    Identity = c("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", 
+                 "K", "L", "M", "N", "O", "P"),
+    Count = c(338, 65, 8, 24, 27, 19, 4, 2, 16, 33, 
+              11, 14, 6, 2, 3, 8)
+  ),
+  
+  "107AS" = data.frame(
+    Identity = c("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", 
+                 "K", "L", "M", "N", "O", "P", "Q", "R"),
+    Count = c(42, 194, 17, 15, 8, 4, 6, 13, 8, 11, 
+              10, 4, 3, 8, 26, 31, 36, 8)
+  ),
+  
+  "108XL" = data.frame(
+    Identity = c("A", "B", "C"),
+    Count = c(41, 16, 16)
+  ),
+  
+  "113EM" = data.frame(
+    Identity = c("A", "B", "C", "D"),
+    Count = c(36, 68, 2, 16)
+  )
+)
+
+identity_subs_in <- list(
+  "003KII" = data.frame(
+    Identity = c("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y"),
+    Count = c(150,232,14,9,5,8,4,3,9,3,3,3,18,9,6,5,4,29,48,26,3,17,7,9,6)
+  ),
+  "006MOI" = data.frame(
+    Identity = c("A","B","C","D","E","F","G","H","I","J","K","L"),
+    Count = c(11,23,8,13,22,0,20,85,23,36,17,1)
+  ),
+  "008KEI" = data.frame(
+    Identity = c("A","B","C","D","E"),
+    Count = c(262,58,130,8,2)
+  ),
+  "011MOI" = data.frame(
+    Identity = c("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O"),
+    Count = c(5,70,52,7,24,8,18,3,63,27,5,4,13,0,2)
+  ),
+  "015AKI" = data.frame(
+    Identity = c("A","B","C","D","E","F","G"),
+    Count = c(6,4,17,55,4,6,4)
+  ),
+  "015KRI" = data.frame(
+    Identity = c("A","B","C","D","E","F","G","H","I"),
+    Count = c(195,19,21,14,245,2,41,24,24)
+  ),
+  "015LAI" = data.frame(
+    Identity = c("A","B","C","D","E","F","G"),
+    Count = c(719,101,457,89,45,5,33)
+  ),
+  "015THI" = data.frame(
+    Identity = c("A","B","C","D","E"),
+    Count = c(39,5,55,54,87)
+  ),
+  "017MAI" = data.frame(
+    Identity = c("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R"),
+    Count = c(6,2,1,297,118,14,17,2,1,1,8,5,11,11,6,8,32,5)
+  ),
+  "018KAI" = data.frame(
+    Identity = c("A","B","C","D","E","F"),
+    Count = c(32,31,29,16,29,50)
+  ),
+  "024DAI" = data.frame(
+    Identity = c("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S"),
+    Count = c(29,19,14,40,10,39,101,15,3,65,20,1,5,1,8,2,17,4,23)
+  ),
+  "024KAI" = data.frame(
+    Identity = c("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"),
+    Count = c(30,77,16,85,52,12,68,17,4,13,10,4,3,77,11,2,68,75,4,2,140,6,3,2,2,2)
+  ),
+  "025TAI" = data.frame(
+    Identity = c("A","B","C","D","E","F"),
+    Count = c(25,33,1,0,0,6)
+  ),
+  "026JAI" = data.frame(
+    Identity = c("A","B","C","D","E","F","G","H","I","J","K","L"),
+    Count = c(74,12,58,182,107,25,3,1,2,9,13,6)
+  ),
+  "028KUI" = data.frame(
+    Identity = c("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W"),
+    Count = c(22,50,45,9,6,5,4,24,3,11,27,22,16,0,13,6,14,5,3,4,5,13,5)
+  ),
+  "040KRI" = data.frame(
+    Identity = c("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"),
+    Count = c(20,16,39,14,11,3,42,6,3,3,108,26,20,13,13,2,3,16,10,4,21,1,5,3,3,5)
+  ),
+  "051SAI" = data.frame(
+    Identity = c("A","B","C","D","E","F","G","H","I","J","K"),
+    Count = c(21,150,137,48,67,3,4,4,37,33,37)
+  ),
+  "053GII" = data.frame(
+    Identity = c("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R"),
+    Count = c(15,34,4,17,4,11,23,16,10,11,6,12,16,17,5,3,11,3)
+  ),
+  "057AJI" = data.frame(
+    Identity = c("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P"),
+    Count = c(7,10,8,6,28,19,2,21,6,4,3,2,8,11,6,28)
+  ),
+  "058LAI" = data.frame(
+    Identity = c("A","B","C"),
+    Count = c(5,56,3)
+  )
+)
+
+
+
+# App interface with tabs for US Face Count time series plots, India Face Count time series plots, US Identity Count tables,
+# India Identity Count tables, and the best forecasting models for the 3 pairs of age matched infants
+
+ui <- fluidPage(
+  titlePanel("Faces in View: Time Series Analysis of Infant Face Exposure and Proximity in the U.S. and India"),
+  
+  tabsetPanel(
+    tabPanel("U.S. Face Count",
+      selectInput("us_sub", "Choose a Subject:",
+              choices = c("007OW", "008MS", "012TT", "016TF", "025TT", "031HW", "034EC",
+                          "038RB", "047MS", "053KD", "056CM", "061JP", "062HW", "079MM",
+                          "081JB", "081ZM", "084AD", "107AS", "108XL", "113EM")),
+      plotOutput("face_count_plot_us")
+      ),
+      tabPanel("India Face Count",
+        selectInput("in_sub", "Choose a Subject:",
+              choices = c("003KII", "006MOI", "008KEI", "011MOI", "015AKI", "015KRI", "015LAI",
+                          "015THI", "017MAI", "018KAI", "024DAI", "024KAI", "025TAI", "026JAI",
+                          "028KUI", "040KRI", "051SAI", "053GII", "057AJI", "058LAI")),
+      plotOutput("face_count_plot_in")
+      ),
+    
+      tabPanel("U.S. Identity Counts",
+        selectInput("identity_sub_us", "Choose a Subject to View Identity Counts", choices = names(identity_subs_us)),
+        tableOutput("identity_table_us")),
+    
+      tabPanel("India Identity Counts",
+             selectInput("identity_sub_in", "Choose a Subject to View Identity Counts", choices = names(identity_subs_in)),
+             tableOutput("identity_table_in")),
+    
+      tabPanel("Best Forecasting Models for 8-Week-Old Infants", 
+             plotOutput("forecast_008MS"),
+             plotOutput("forecast_008KEI")
+             ),
+      tabPanel("Best Forecasting Models for 25-Week-Old Infants", 
+             plotOutput("forecast_025TT"),
+             plotOutput("forecast_025TAI")
+            ),
+      tabPanel("Best Forecasting Models for 53-Week-Old Infants", 
+             plotOutput("forecast_053KD"),
+             plotOutput("forecast_053GII")
+)
+)
+)
+
+
+server <- function(input, output) {
+  
+# render face count plot for US infant
+  output$face_count_plot_us <- renderPlot({
+    data <- read_csv(US_files_faces[input$us_sub])
+    ts_data <- ts(data$count, start = 1, frequency = 1)
+    
+    autoplot(ts_data) +
+      labs(
+        title = "Face Count Time Series:", input$us_sub,
+        x = "Time Bin",
+        y = "Face Count"
+      ) +
+      scale_y_continuous(breaks = 0:4, limits = c(0, 4))
+  })
+  
+# render face count plot for India infant
+  output$face_count_plot_in <- renderPlot({
+    data <- read_csv(IN_files_faces[input$in_sub])
+    ts_data <- ts(data$count, start = 1, frequency = 1)
+    
+    autoplot(ts_data) +
+      labs(
+        title = "Face Count Time Series:", input$in_sub,
+        x = "Time Bin",
+        y = "Face Count"
+      ) +
+      scale_y_continuous(breaks = 0:4, limits = c(0, 4))
+  })
+  
+# render table of identity counts for US
+  output$identity_table_us <- renderTable({
+    identity_subs_us[[input$identity_sub_us]]
+    
+  })
+  
+# render table of identity counts for India
+  output$identity_table_in <- renderTable({
+    identity_subs_in[[input$identity_sub_in]]
+    
+  })
+  
+# render forecast plot for 008MS
+  output$forecast_008MS <- renderPlot({
+    data_008MS <- read_csv("/Users/lexicolwell/Documents/time series final project/US/008MS_identities_distance.csv")
+    ts_008MS <- ts(data_008MS$count, start = 1, frequency = 1)
+    arima_008MS <- auto.arima(ts_008MS)
+    forecast_arima_008MS <- forecast(arima_008MS, h = 10)
+    
+    autoplot(forecast_arima_008MS) +
+      labs(title = 'ARIMA Forecast for 008MS',
+           x = 'Time Bin',
+           y = 'Face Count')
+    })
+  
+# render forecast plot for 008KEI
+  output$forecast_008KEI <- renderPlot({
+    data_008KEI <- read_csv("/Users/lexicolwell/Documents/time series final project/IN/008KEI_identities_distance.csv")
+    ts_008KEI <- ts(data_008KEI$count, start = 1, frequency = 1)
+    arima_008KEI <- auto.arima(ts_008KEI)
+    forecast_arima_008KEI <- forecast(arima_008KEI, h = 10)
+    
+    autoplot(forecast_arima_008KEI) +
+      labs(title = 'ARIMA Forecast for 008KEI',
+           x = 'Time Bin',
+           y = 'Face Count')
+  })
+  
+# render forecast plot for 025TT
+  output$forecast_025TT <- renderPlot({
+    data_025TT <- read_csv("/Users/lexicolwell/Documents/time series final project/US/025TT_identities_distance.csv")
+    ts_025TT <- ts(data_025TT$count, start = 1, frequency = 1)
+    arima_025TT <- auto.arima(ts_025TT)
+    forecast_arima_025TT <- forecast(arima_025TT, h = 10)
+    
+    autoplot(forecast_arima_025TT) +
+      labs(title = 'ARIMA Forecast for 025TT',
+           x = 'Time Bin',
+           y = 'Face Count')
+  })
+  
+#render forecast plot for 025TAI
+  output$forecast_025TAI <- renderPlot({
+    data_025TAI <- read_csv("/Users/lexicolwell/Documents/time series final project/IN/025TAI_identities_distance.csv")
+    ts_025TAI <- ts(data_025TAI$count, start = 1, frequency = 1)
+    croston_025TAI <- croston(ts_025TAI)
+
+    croston_025TAI_forecast <- forecast(croston_025TAI, h = 10)
+    autoplot(croston_025TAI_forecast) +
+      labs(title = 'Croston Forecast for 025TAI',
+           y = 'Face Count',
+           x = 'Time Bin')
+  })
+  
+# render forecast plot for 053KD
+  output$forecast_053KD <- renderPlot({
+    data_053KD <- read_csv("/Users/lexicolwell/Documents/time series final project/US/053KD_identities_distance.csv")
+    ts_053KD <- ts(data_053KD$count, start = 1, frequency = 1)
+    arima_053KD <- auto.arima(ts_053KD)
+    forecast_arima_053KD <- forecast(arima_053KD, h = 10)
+    
+    autoplot(forecast_arima_053KD) +
+      labs(title = 'ARIMA Forecast for 053KD',
+           x = 'Time Bin',
+           y = 'Face Count')
+  })
+  
+#render forecast plot for 053GII
+  output$forecast_053GII <- renderPlot({
+    data_053GII <- read_csv("/Users/lexicolwell/Documents/time series final project/IN/053GII_identities_distance.csv")
+    ts_053GII <- ts(data_053GII$count, start = 1, frequency = 1)
+    arima_053GII <- auto.arima(ts_053GII)
+    forecast_arima_053GII <- forecast(arima_053GII, h = 10)
+    
+    autoplot(forecast_arima_053GII) +
+      labs(title = 'ARIMA Forecast for 053GII',
+           x = 'Time Bin',
+           y = 'Face Count')
+  })
+  
+}
+
+shinyApp(ui, server)
