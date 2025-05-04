@@ -2,7 +2,6 @@ library(shiny)
 library(readr)
 library(ggplot2)
 library(forecast)
-library(rsconnect)
 
 # File paths for each infant to use for the face counts time series plots
 US_files_faces <- c(
